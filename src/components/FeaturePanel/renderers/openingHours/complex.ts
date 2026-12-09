@@ -105,6 +105,58 @@ const splitByDay = (interval: DateRange) =>
     return isEqual(d2, splitPoint) || isAfter(d2, splitPoint);
   });
 
+const WRAPPING_MIDNIGHT_WARNING =
+  'additional_rule_separator_not_used_after_time_wrapping_midnight';
+
+const withAdditionalRuleSeparators = (value: string, oh: OpeningHours) => {
+  const chars = value.split('');
+  oh.getStructuredWarnings()
+    .filter(({ type }) => type === WRAPPING_MIDNIGHT_WARNING)
+    .forEach(({ position }) => {
+      const index = value.lastIndexOf(';', position - 1);
+      if (index >= 0) {
+        chars[index] = ',';
+      }
+    });
+  return chars.join('');
+};
+
+// opening_hours lib lets a next-day rule overwrite the part after midnight (eg. "Fr 16:00-01:00; Sa 12:00-01:00"),
+// but mappers mean that the friday continues till 01:00 - we take the continuation from the "," variant
+const restoreTimeWrappingMidnight = (
+  intervals: OpenInterval[],
+  value: string,
+  oh: OpeningHours,
+  options: ConstructorParameters<typeof OpeningHours>[1],
+  from: Date,
+  to: Date,
+): OpenInterval[] => {
+  const fixedValue = withAdditionalRuleSeparators(value, oh);
+  if (fixedValue === value) {
+    return intervals;
+  }
+
+  let additiveIntervals: OpenInterval[];
+  try {
+    additiveIntervals = new OpeningHours(fixedValue, options).getOpenIntervals(
+      from,
+      to,
+    );
+  } catch {
+    return intervals;
+  }
+
+  return intervals.map((interval) => {
+    const [start, end, maybe, reason] = interval;
+    if (!isMidnight(end)) {
+      return interval;
+    }
+
+    const continued = additiveIntervals.find(([s, e]) => s < end && e > end);
+    return continued ? [start, continued[1], maybe, reason] : interval;
+  });
+};
+
 const getDaysTable = (intervals: OpenInterval[], until: Date) => {
   const splittedIntervals = intervals
     .flatMap(([openingDate, endDate, maybe, reason]) =>
@@ -150,11 +202,8 @@ export const parseComplexOpeningHours = (
   [lon, lat]: LonLat,
   address: Address,
 ) => {
-  const oh = new OpeningHours(value, {
-    lat,
-    lon,
-    address,
-  });
+  const options = { lat, lon, address };
+  const oh = new OpeningHours(value, options);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -166,7 +215,14 @@ export const parseComplexOpeningHours = (
   const queryEnd = new Date(oneWeekLater);
   queryEnd.setDate(queryEnd.getDate() + 1);
 
-  const allIntervals = oh.getOpenIntervals(today, queryEnd);
+  const allIntervals = restoreTimeWrappingMidnight(
+    oh.getOpenIntervals(today, queryEnd),
+    value,
+    oh,
+    options,
+    today,
+    queryEnd,
+  );
   const { daysTable, maybeReasonsByDay } = getDaysTable(
     allIntervals,
     oneWeekLater,
