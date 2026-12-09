@@ -1,5 +1,5 @@
 import { buildDaysPart, buildString } from './buildString';
-import { getDaysTable, parseDaysPart } from './getDaysTable';
+import { getDaysTable, parseDaysPart, splitRules } from './getDaysTable';
 import { publishDbgObject } from '../../../../../../../utils';
 
 const splitByFirstSpace = (str: string) => {
@@ -8,8 +8,7 @@ const splitByFirstSpace = (str: string) => {
 };
 
 const sanitizeDaysParts = (value: string) => {
-  return value
-    .split(/ *; */)
+  return splitRules(value)
     .map((part) => {
       if (part.match(/^(Mo|Tu|We|Th|Fr|Sa|Su) off$/)) {
         return false;
@@ -36,7 +35,7 @@ const sanitizeDaysParts = (value: string) => {
 };
 
 export const canItHandle = (value: string | undefined) => {
-  const built = buildString(getDaysTable(value ?? ''));
+  const built = splitRules(buildString(getDaysTable(value ?? ''))).join('; ');
   const sanitized = sanitizeDaysParts(value ?? '');
   publishDbgObject('last canItHandle', { built, sanitized });
 

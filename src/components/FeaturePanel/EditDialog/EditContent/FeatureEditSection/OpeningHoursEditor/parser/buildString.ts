@@ -37,6 +37,28 @@ const isValidTime = (from: string) =>
 export const isValid = (slot: Slot) =>
   isValidTime(slot.from) && isValidTime(slot.to);
 
+const toMinutes = (time: string) => {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+};
+
+const wrapsMidnight = (timePart: string) =>
+  timePart.split(',').some((slot) => {
+    const [from, to] = slot.split('-').map(toMinutes);
+    return to > 24 * 60 || (to !== 0 && to < from);
+  });
+
+const joinRules = (rules: [string, string][]) => {
+  let wrapped = false;
+  return rules
+    .map(([daysPart, timePart], idx) => {
+      const separator = idx === 0 ? '' : wrapped ? ', ' : '; ';
+      wrapped ||= wrapsMidnight(timePart);
+      return `${separator}${daysPart} ${timePart}`;
+    })
+    .join('');
+};
+
 const isNonstop = (daysByTimepart: Record<string, string[]>) => {
   const count1 = daysByTimepart['00:00-24:00']?.length ?? 0;
   const count2 = daysByTimepart['0:00-24:00']?.length ?? 0;
@@ -68,11 +90,10 @@ export const buildString = (daysTable: DaysTable) => {
     return Object.keys(daysByTimepart)[0];
   }
 
-  return Object.entries(daysByTimepart)
-    .map(([timePart, days]) => {
-      const daysPart = buildDaysPart(days);
-      return `${daysPart} ${timePart}`;
-    })
-    .join('; ')
-    .trim();
+  return joinRules(
+    Object.entries(daysByTimepart).map(([timePart, days]) => [
+      buildDaysPart(days),
+      timePart,
+    ]),
+  ).trim();
 };

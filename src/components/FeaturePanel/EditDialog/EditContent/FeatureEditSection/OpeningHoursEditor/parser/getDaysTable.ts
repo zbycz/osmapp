@@ -1,6 +1,9 @@
 import { t } from '../../../../../../../services/intl';
 import { Day, DaysTable, Slot } from './types';
 
+export const splitRules = (value: string) =>
+  value.split(/ *; *|(?<=\d) *, *(?=[A-Za-z])/);
+
 const OSM_DAYS = ['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'];
 const WEEK_DAYS = t('opening_hours.days_su_mo_tu_we_th_fr_sa').split('|');
 
@@ -85,7 +88,7 @@ const getDaysMap = (value: string) => {
     return daysMap;
   }
 
-  value.split(/ *; */).forEach((part) => {
+  splitRules(value).forEach((part) => {
     const [daysPart, timePart] = splitByFirstSpace(part);
     const days = parseDaysPart(daysPart);
     days.forEach((day) => {
