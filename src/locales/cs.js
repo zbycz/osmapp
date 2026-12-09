@@ -172,6 +172,8 @@ export default {
   'opening_hours.wrapping_midnight_warning': 'Chyba v datech, místo může mít otevřeno i po půlnoci.',
   'opening_hours.editor.closed': 'zavřeno',
   'opening_hours.editor.create_advanced': 'Podrobnější otvírací dobu můžete vytvořit v <link>nástroji YoHours</link>.',
+  'opening_hours.editor.wrapping_midnight_warning':
+    'Čas po půlnoci je přepsán pravidlem dalšího dne (místo "," je použit ";"). Jakákoliv úprava hodin zde to opraví.',
   'opening_hours.editor.cant_edit_here': 'Tuto otvírací dobu zde nelze editovat. Prosím, použijte <link>nástroj YoHours</link>.',
 
   'map.github_title': 'GitHub repozitář',
