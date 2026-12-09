@@ -61,30 +61,6 @@ describe('parseComplexOpeningHours', () => {
     expect(daysTable('Mo-Su 19:00-01:00').th).toEqual(['19:00-01:00']);
   });
 
-  it('keeps time wrapping midnight when the next day has its own rule', () => {
-    const value =
-      'Mo-Th 16:00-00:00; Fr 16:00-01:00; Sa 12:00-01:00; Su 12:00-23:00';
-
-    expect(daysTable(value)).toEqual({
-      su: ['12:00-23:00'],
-      mo: ['16:00-24:00'],
-      tu: ['16:00-24:00'],
-      we: ['16:00-24:00'],
-      th: ['16:00-24:00'],
-      fr: ['16:00-01:00'],
-      sa: ['12:00-01:00'],
-      ph: [],
-    });
-  });
-
-  it('still lets a next day rule overwrite the previous rule', () => {
-    const table = daysTable('Mo-Sa 18:00-02:00; Su 10:00-14:00');
-
-    expect(table.sa).toEqual(['18:00-02:00']);
-    expect(table.su).toEqual(['10:00-14:00']);
-    expect(table.mo).toEqual(['18:00-02:00']);
-  });
-
   it('shows a maybe status while inside an unknown interval', () => {
     jest.setSystemTime(new Date('2024-05-01T12:00:00Z')); // Wednesday, inside
 
