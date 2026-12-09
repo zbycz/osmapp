@@ -1,6 +1,7 @@
 import React from 'react';
 import styled from '@emotion/styled';
 import AccessTime from '@mui/icons-material/AccessTime';
+import { Alert } from '@mui/material';
 import { useToggleState } from '../../helpers';
 import { t } from '../../../services/intl';
 import { ToggleButton } from '../helpers/ToggleButton';
@@ -113,6 +114,14 @@ const getDaysStartingToday = (
   return [...timesByDay.slice(currentDay), ...timesByDay.slice(0, currentDay)];
 };
 
+const WrappingMidnightWarning = ({ value }: { value: string }) => (
+  <Alert severity="warning">
+    {t('opening_hours.wrapping_midnight_warning')}
+    <br />
+    {value}
+  </Alert>
+);
+
 const OpeningHoursTable = ({ days }: { days: DayRow[] }) => (
   <Table>
     <tbody>
@@ -140,8 +149,14 @@ export const OpeningHoursRenderer = ({ v }) => {
   });
   if (!openingHours) return null;
 
-  const { daysTable, maybeReasonsByDay, status, maybe, maybeReasons } =
-    openingHours;
+  const {
+    daysTable,
+    maybeReasonsByDay,
+    status,
+    maybe,
+    maybeReasons,
+    hasWrappingMidnightWarning,
+  } = openingHours;
 
   const currentDay = new Date().getDay();
   const daysStartingToday = getDaysStartingToday(
@@ -166,6 +181,9 @@ export const OpeningHoursRenderer = ({ v }) => {
         )}
         <ToggleButton onClick={toggle} isShown={isExpanded} />
         {isExpanded && <OpeningHoursTable days={daysStartingToday} />}
+        {isExpanded && hasWrappingMidnightWarning && (
+          <WrappingMidnightWarning value={v} />
+        )}
       </div>
     </>
   );

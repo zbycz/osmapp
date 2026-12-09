@@ -169,6 +169,7 @@ export default {
   'opening_hours.maybe_open': 'Možná otevřeno',
   'opening_hours.maybe_open_today': 'Možná otevřeno: __todayTime__',
   'opening_hours.days_su_mo_tu_we_th_fr_sa': 'neděle|pondělí|úterý|středa|čtvrtek|pátek|sobota',
+  'opening_hours.wrapping_midnight_warning': 'Chyba v datech, místo může mít otevřeno i po půlnoci.',
   'opening_hours.editor.closed': 'zavřeno',
   'opening_hours.editor.create_advanced': 'Podrobnější otvírací dobu můžete vytvořit v <link>nástroji YoHours</link>.',
   'opening_hours.editor.cant_edit_here': 'Tuto otvírací dobu zde nelze editovat. Prosím, použijte <link>nástroj YoHours</link>.',

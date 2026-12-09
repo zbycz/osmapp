@@ -145,6 +145,9 @@ const getDaysTable = (intervals: OpenInterval[], until: Date) => {
   };
 };
 
+const WRAPPING_MIDNIGHT_WARNING =
+  'additional_rule_separator_not_used_after_time_wrapping_midnight';
+
 export const parseComplexOpeningHours = (
   value: string,
   [lon, lat]: LonLat,
@@ -188,5 +191,8 @@ export const parseComplexOpeningHours = (
     status: getStatus(relevantInterval),
     maybe: relevantInterval?.[2] ?? false,
     maybeReasons: uniq(maybeOpenedReasons),
+    hasWrappingMidnightWarning: oh
+      .getStructuredWarnings()
+      .some(({ type }) => type === WRAPPING_MIDNIGHT_WARNING),
   };
 };
