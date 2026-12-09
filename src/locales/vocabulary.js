@@ -209,8 +209,11 @@ export default {
   'opening_hours.maybe_open': 'Maybe open',
   'opening_hours.maybe_open_today': 'Maybe open: __todayTime__',
   'opening_hours.days_su_mo_tu_we_th_fr_sa': 'Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday',
+  'opening_hours.wrapping_midnight_warning': 'Issue in data, the place may be open after midnight.',
   'opening_hours.editor.closed': 'closed',
   'opening_hours.editor.create_advanced': 'You may create more detailed opening hours in <link>YoHours tool</link>.',
+  'opening_hours.editor.wrapping_midnight_warning':
+    'Hours after midnight are overwritten by the next day rule (";" is used instead of ","). Any change of the hours here will fix it.',
   'opening_hours.editor.cant_edit_here': "This opening hours can't be edited here. Please use the <link>YoHours tool</link>.",
 
   'map.github_title': 'GitHub repository',

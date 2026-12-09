@@ -61,6 +61,17 @@ describe('parseComplexOpeningHours', () => {
     expect(daysTable('Mo-Su 19:00-01:00').th).toEqual(['19:00-01:00']);
   });
 
+  it('detects time wrapping midnight overwritten by the next day rule', () => {
+    const hasWarning = (value: string) =>
+      parseComplexOpeningHours(value, PRAGUE, ADDRESS)
+        .hasWrappingMidnightWarning;
+
+    expect(hasWarning('Fr 16:00-01:00; Sa 12:00-01:00')).toBe(true);
+    expect(hasWarning('Fr 16:00-01:00, Sa 12:00-01:00')).toBe(false);
+    expect(hasWarning('Fr 16:00-01:00; Su 12:00-01:00')).toBe(false);
+    expect(hasWarning('Mo-Fr 09:00-17:00; Sa 10:00-12:00')).toBe(false);
+  });
+
   it('shows a maybe status while inside an unknown interval', () => {
     jest.setSystemTime(new Date('2024-05-01T12:00:00Z')); // Wednesday, inside
 

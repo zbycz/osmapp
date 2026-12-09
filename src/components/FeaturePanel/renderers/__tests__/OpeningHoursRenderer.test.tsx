@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { FeatureContext } from '../../../utils/FeatureContext';
 import { intl } from '../../../../services/intl';
 import vocabulary from '../../../../locales/vocabulary';
@@ -66,5 +66,33 @@ describe('OpeningHoursRenderer', () => {
       'Closed now - Maybe open: 11-17(<img src=x onerror=alert(1)>)',
     );
     expect(container.innerHTML).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  describe('time wrapping midnight overwritten by the next day', () => {
+    const WRAPPING =
+      'Mo-Th 16:00-00:00; Fr 16:00-01:00; Sa 12:00-01:00; Su 12:00-23:00';
+    const WARNING = 'Issue in data, the place may be open after midnight.';
+
+    const expand = (container: HTMLElement) =>
+      fireEvent.click(container.querySelector('button'));
+
+    it('shows the warning with the value in the expanded part', () => {
+      const { container } = renderValue(WRAPPING);
+      expect(container.textContent).not.toContain(WARNING);
+
+      expand(container);
+
+      const alert = container.querySelector('[role="alert"]');
+      expect(alert.textContent).toBe(`${WARNING}${WRAPPING}`);
+    });
+
+    it('does not show the warning when comma is used', () => {
+      const { container } = renderValue(
+        'Mo-Th 16:00-00:00; Fr 16:00-01:00, Sa 12:00-01:00, Su 12:00-23:00',
+      );
+      expand(container);
+
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+    });
   });
 });

@@ -9,6 +9,7 @@ import { publishDbgObject } from '../../../../../../utils';
 import { canItHandle } from './parser/canItHandle';
 import { OpeningHoursInput } from './OpeningHoursInput';
 import { YoHoursLink } from './YoHoursLink';
+import { WrappingMidnightWarning } from './WrappingMidnightWarning';
 import { AddSlotButton } from './AddSlotButton';
 import { TimeSlot } from './TimeSlot';
 import { CopyFromAboveButton } from './CopyFromAboveButton';
@@ -126,6 +127,7 @@ export const OpeningHoursEditor = () => {
         <AccessTime fontSize="small" />
         <div>
           <EditorTable />
+          <WrappingMidnightWarning />
           <YoHoursLink />
         </div>
       </Wrapper>

@@ -46,7 +46,6 @@ describe('space after comma', () => {
 
 describe('canEditorHandle() === false', () => {
   test.each([
-    { input: 'Mo 08:00-12:00, Tu 13:00-17:00' },
     { input: 'Sep-Jan 08:00-12:00' },
     { input: '1:00' },
     { input: '1:00-2:0' },
@@ -94,5 +93,59 @@ describe('daysPart conversion', () => {
   ])('$input', ({ input, output }) => {
     const result = buildDaysPart(parseDaysPart(input));
     expect(result).toBe(output ?? input);
+  });
+});
+
+describe('time wrapping midnight', () => {
+  test.each([
+    'Mo-Th 16:00-00:00; Fr 16:00-01:00, Sa 12:00-01:00, Su 12:00-23:00',
+    'Mo-Th 16:00-24:00; Fr 16:00-24:30, Sa 12:00-23:00',
+    'Fr 16:00-01:00, Sa 12:00-14:00,18:00-23:00, Su 12:00-23:00',
+    'Mo,We 18:00-02:00, Tu,Th 10:00-12:00',
+  ])('uses comma after a rule wrapping midnight: %s', (original) => {
+    expect(buildString(getDaysTable(original))).toEqual(original);
+    expect(canItHandle(original)).toBe(true);
+  });
+
+  test.each([
+    'Mo-Th 16:00-00:00; Fr-Su 12:00-23:00',
+    'Mo-Fr 09:00-12:00,13:00-17:00; Sa 08:00-12:00',
+  ])('keeps semicolon without wrapping midnight: %s', (original) => {
+    expect(buildString(getDaysTable(original))).toEqual(original);
+  });
+
+  test('fixes semicolon after a rule wrapping midnight', () => {
+    const original =
+      'Mo-Th 16:00-00:00; Fr 16:00-01:00; Sa 12:00-01:00; Su 12:00-23:00';
+
+    expect(canItHandle(original)).toBe(true);
+    expect(buildString(getDaysTable(original))).toEqual(
+      'Mo-Th 16:00-00:00; Fr 16:00-01:00, Sa 12:00-01:00, Su 12:00-23:00',
+    );
+  });
+
+  test('parses comma between rules but not between time slots', () => {
+    const days = getDaysTable('Mo 10:00-12:00,14:00-01:00, Tu 10:00-12:00');
+
+    expect(days[0].timeSlots.map(({ from, to }) => `${from}-${to}`)).toEqual([
+      '10:00-12:00',
+      '14:00-01:00',
+    ]);
+    expect(days[1].timeSlots.map(({ from, to }) => `${from}-${to}`)).toEqual([
+      '10:00-12:00',
+    ]);
+  });
+
+  test('accepts comma between rules for different days', () => {
+    const original = 'Mo 08:00-12:00, Tu 13:00-17:00';
+
+    expect(canItHandle(original)).toBe(true);
+    expect(buildString(getDaysTable(original))).toEqual(
+      'Mo 08:00-12:00; Tu 13:00-17:00',
+    );
+  });
+
+  test('can not handle comma as an additional rule for the same day', () => {
+    expect(canItHandle('Mo-Fr 10:00-18:00, Fr 20:00-22:00')).toBe(false);
   });
 });
