@@ -33,7 +33,7 @@ const getApiUrl = (inputValue: string, view: View) => {
   const [zoom, lat, lon] = view;
   const lvl = Math.max(0, Math.min(16, Math.round(parseFloat(zoom))));
   const q = encodeURIComponent(inputValue);
-  const lang = intl.lang in PHOTON_SUPPORTED_LANGS ? intl.lang : DEFAULT;
+  const lang = PHOTON_SUPPORTED_LANGS.includes(intl.lang) ? intl.lang : DEFAULT;
   return `https://photon.komoot.io/api/?q=${q}&lon=${lon}&lat=${lat}&zoom=${lvl}&lang=${lang}`;
 };
 
