@@ -1,4 +1,5 @@
 import { useOsmAuthContext } from '../../utils/OsmAuthContext';
+import { useMapStateContext } from '../../utils/MapStateContext';
 import { useEditDialogFeature } from './utils';
 import { useEditContext } from './context/EditContext';
 import { createNoteText } from './createNoteText';
@@ -40,6 +41,7 @@ const useGetSaveNote = () => {
 export const useGetHandleSave = () => {
   const { showToast } = useSnackbar();
   const { loggedIn, handleLogout } = useOsmAuthContext();
+  const { activeLayers } = useMapStateContext();
   const { feature } = useEditDialogFeature();
   const { setRedirectOnClose } = useEditDialogContext();
   const { setSuccessInfo, setIsSaving, comment, items, setValidate } =
@@ -62,7 +64,7 @@ export const useGetHandleSave = () => {
 
       const changes = items.filter((item) => item.modified);
       const successInfo = loggedIn
-        ? await saveChanges(feature, comment, changes)
+        ? await saveChanges(feature, comment, changes, activeLayers)
         : await saveNote();
 
       setSuccessInfo(successInfo);

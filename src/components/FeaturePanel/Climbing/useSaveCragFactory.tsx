@@ -1,6 +1,7 @@
 import { ClimbingRoute } from './types';
 import { Feature, FeatureTags, OsmId } from '../../../services/types';
 import { useFeatureContext } from '../../utils/FeatureContext';
+import { useMapStateContext } from '../../utils/MapStateContext';
 import { useClimbingContext } from './contexts/ClimbingContext';
 import { useSnackbar } from '../../utils/SnackbarContext';
 import {
@@ -96,6 +97,7 @@ export const getClimbingRouteUpdates = (
 
 export const useSaveCragFactory = (setIsEditMode: Setter<boolean>) => {
   const { feature: crag } = useFeatureContext();
+  const { activeLayers } = useMapStateContext();
   const { routes, photoPaths } = useClimbingContext();
   const { showToast } = useSnackbar();
 
@@ -118,7 +120,7 @@ export const useSaveCragFactory = (setIsEditMode: Setter<boolean>) => {
     const changes = await constructChanges(updates);
 
     const comment = `${changes.length} routes`;
-    const result = await saveChanges(crag, comment, changes);
+    const result = await saveChanges(crag, comment, changes, activeLayers);
 
     console.log('All routes saved', { updates, changes, result }); // eslint-disable-line no-console
     showToast('Data saved successfully!', 'success');
