@@ -76,11 +76,16 @@ const MyApp = (props: Props) => {
     emotionCache,
     userThemeCookie,
     featureFromRouter,
+    router,
   } = props;
-  const mapView = getMapViewFromHash() || initialMapView;
-  const initialToast = getInitialToast(featureFromRouter);
+  const is500 = router.pathname === '/500';
+  const mapView = is500
+    ? initialMapView
+    : getMapViewFromHash() || initialMapView;
+  const initialToast = is500 ? undefined : getInitialToast(featureFromRouter);
 
   useEffect(() => {
+    if (is500) return;
     setTimeout(() => {
       Router.prefetch('/'); // works only in PROD
       Router.prefetch('/directions/[[...all]]');
@@ -88,7 +93,19 @@ const MyApp = (props: Props) => {
     }, 1000);
 
     fakeStaticExportStartup();
-  }, []);
+  }, [is500]);
+
+  if (is500) {
+    return (
+      <AppCacheProvider emotionCache={emotionCache}>
+        <UserThemeProvider userThemeCookie={userThemeCookie}>
+          <CssBaseline />
+          {/* eslint-disable-next-line react/jsx-props-no-spreading */}
+          <Component {...pageProps} />
+        </UserThemeProvider>
+      </AppCacheProvider>
+    );
+  }
 
   return (
     <>
@@ -154,6 +171,16 @@ MyApp.getInitialProps = async ({
   ctx,
   Component,
 }: AppContext): Promise<OwnProps & AppInitialProps> => {
+  if (ctx.pathname === '/500') {
+    return {
+      cookies: {},
+      featureFromRouter: null,
+      initialMapView: ['', '', ''],
+      userThemeCookie: '',
+      pageProps: {},
+    };
+  }
+
   if (doShortenerRedirect(ctx)) {
     // TODO move shortener redirect somewhere else (with use of next.config rewrites)
     return {
