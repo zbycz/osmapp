@@ -16,11 +16,53 @@ import {
   Members,
 } from '../../../components/FeaturePanel/EditDialog/context/types';
 
-export const getChangesetXml = ({ changesetComment, feature }) => {
+const MAX_TAG_VALUE_LENGTH = 255;
+
+const sanitizeLayerValue = (layer: string) =>
+  /^https?:\/\//i.test(layer) ? layer.split(/[?#]/)[0] : layer;
+
+const formatActiveLayers = (activeLayers?: string[]) => {
+  const sanitized = Array.from(
+    new Set(
+      (activeLayers ?? [])
+        .map((layer) => sanitizeLayerValue(layer.trim()))
+        .filter(Boolean),
+    ),
+  );
+
+  const result: string[] = [];
+  let length = 0;
+  for (const entry of sanitized) {
+    const addedLength = result.length ? entry.length + 1 : entry.length;
+    if (length + addedLength > MAX_TAG_VALUE_LENGTH) {
+      if (!result.length) {
+        return entry.slice(0, MAX_TAG_VALUE_LENGTH);
+      }
+      break;
+    }
+    result.push(entry);
+    length += addedLength;
+  }
+  return result.join(';');
+};
+
+type ChangesetXmlOptions = {
+  changesetComment: string;
+  feature: Feature;
+  activeLayers?: string[];
+};
+
+export const getChangesetXml = ({
+  changesetComment,
+  feature,
+  activeLayers,
+}: ChangesetXmlOptions) => {
+  const imageryUsed = formatActiveLayers(activeLayers);
   const tags = [
     ['created_by', `OsmAPP ${process.env.osmappVersion}`],
     ['comment', changesetComment],
     ['submitted_from', getFullOsmappLink(feature)],
+    ...(imageryUsed ? [['imagery_used', imageryUsed]] : []),
     // ...(needsReview ? [['review_requested', 'yes']] : []),
   ];
   return `<osm>
@@ -106,13 +148,18 @@ export const saveChanges = async (
   original: Feature,
   comment: string,
   changes: DataItem[],
+  activeLayers?: string[],
 ): Promise<SuccessInfo> => {
   if (!changes.length) {
     throw new Error('No changes submitted.');
   }
 
   const changesetComment = getCommentMulti(original, comment, changes);
-  const changesetXml = getChangesetXml({ changesetComment, feature: original });
+  const changesetXml = getChangesetXml({
+    changesetComment,
+    feature: original,
+    activeLayers,
+  });
   const changesetId = await api.putChangeset(changesetXml);
 
   const diffXml = getDiffXml(changes, changesetId);
