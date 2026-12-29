@@ -315,13 +315,16 @@ export const DirectionsAutocomplete = ({
     };
   }, [ALPHABETICAL_MARKER, value]);
 
-  const handleUpdate = (coordsOption: Option, submit = true) => {
-    const newPoints = updatePoint(pointIndex, coordsOption);
-    if (submit) {
-      submitFactory(newPoints, mode);
-    }
-    return newPoints;
-  };
+  const handleUpdate = useCallback(
+    (coordsOption: Option, submit = true) => {
+      const newPoints = updatePoint(pointIndex, coordsOption);
+      if (submit) {
+        submitFactory(newPoints, mode);
+      }
+      return newPoints;
+    },
+    [mode, pointIndex, submitFactory, updatePoint],
+  );
 
   const onDragEnd = () => {
     const lngLat = markerRef.current?.getLngLat();
