@@ -1,11 +1,15 @@
 import { MapClickOverride, useMapStateContext } from '../utils/MapStateContext';
 import { useStarsContext } from '../utils/StarsContext';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { abortFetch } from '../../services/fetch';
 import {
-  debounceGeocoderOrReject,
   fetchGeocoderOptions,
-  GEOCODER_ABORTABLE_QUEUE,
   GeocoderAborted,
   GeocoderDebounced,
   useInputValueState,
@@ -147,32 +151,66 @@ const DirectionsInput = ({
 };
 
 // TODO: merge with useGetOptions
+const directionDebounceTimers = new Map<
+  number,
+  ReturnType<typeof setTimeout>
+>();
+
+const debounceDirectionsSearch = (pointIndex: number) =>
+  new Promise<void>((resolve) => {
+    const previous = directionDebounceTimers.get(pointIndex);
+    if (previous) clearTimeout(previous);
+    directionDebounceTimers.set(
+      pointIndex,
+      setTimeout(() => {
+        directionDebounceTimers.delete(pointIndex);
+        resolve();
+      }, 400),
+    );
+  });
+
 const useOptions = (
   inputValue: string,
   valueRef: React.MutableRefObject<string>,
+  pointIndex: number,
 ) => {
   const { view } = useMapStateContext();
   const { stars } = useStarsContext();
   const [options, setOptions] = useState<Option[]>([]);
+  const [optionsReady, setOptionsReady] = useState(false);
+  const requestId = useRef(0);
 
   useEffect(() => {
+    const currentRequest = ++requestId.current;
     (async () => {
       try {
-        abortFetch(GEOCODER_ABORTABLE_QUEUE);
+        const abortQueue = `directions-${pointIndex}`;
+        abortFetch(abortQueue);
 
+        setOptionsReady(false);
         if (inputValue === '') {
           setOptions(getStarsOptions(stars, inputValue));
+          setOptionsReady(true);
           return;
         }
 
-        await debounceGeocoderOrReject(400);
-        const geocoderOptions = await fetchGeocoderOptions(inputValue, view);
+        setOptions([]);
+        await debounceDirectionsSearch(pointIndex);
+        const geocoderOptions = await fetchGeocoderOptions(
+          inputValue,
+          view,
+          abortQueue,
+        );
 
-        if (inputValue !== valueRef.current) {
+        if (
+          currentRequest !== requestId.current ||
+          inputValue !== valueRef.current
+        ) {
           return; // This blocks rendering of old result, when user already changed input
         }
 
         setOptions(geocoderOptions);
+        setOptionsReady(true);
       } catch (e) {
         if (e instanceof GeocoderDebounced || e instanceof GeocoderAborted) {
           return;
@@ -180,9 +218,9 @@ const useOptions = (
         throw e;
       }
     })();
-  }, [inputValue, stars]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inputValue, stars, pointIndex]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return options;
+  return { options, optionsReady };
 };
 const Row = styled.div`
   width: 100%;
@@ -220,6 +258,8 @@ const useInputMapClickOverride = (
 };
 
 type Props = {
+  pendingInputs: Map<number, () => void>;
+  onPendingResolved: (points: Option[] | null) => void;
   label: string;
   value: Option;
   pointIndex: number;
@@ -227,7 +267,13 @@ type Props = {
 
 // TODO refactor this - extract member functions
 // eslint-disable-next-line max-lines-per-function
-export const DirectionsAutocomplete = ({ label, value, pointIndex }: Props) => {
+export const DirectionsAutocomplete = ({
+  label,
+  value,
+  pointIndex,
+  pendingInputs,
+  onPendingResolved,
+}: Props) => {
   const autocompleteRef = useRef();
   const { inputValue, valueRef, setInputValue } = useInputValueState();
   const selectedOptionInputValue = useRef<string | null>(null);
@@ -269,10 +315,16 @@ export const DirectionsAutocomplete = ({ label, value, pointIndex }: Props) => {
     };
   }, [ALPHABETICAL_MARKER, value]);
 
-  const handleUpdate = (coordsOption: Option) => {
-    const newPoints = updatePoint(pointIndex, coordsOption);
-    submitFactory(newPoints, mode);
-  };
+  const handleUpdate = useCallback(
+    (coordsOption: Option, submit = true) => {
+      const newPoints = updatePoint(pointIndex, coordsOption);
+      if (submit) {
+        submitFactory(newPoints, mode);
+      }
+      return newPoints;
+    },
+    [mode, pointIndex, submitFactory, updatePoint],
+  );
 
   const onDragEnd = () => {
     const lngLat = markerRef.current?.getLngLat();
@@ -284,14 +336,35 @@ export const DirectionsAutocomplete = ({ label, value, pointIndex }: Props) => {
 
   markerRef.current?.on('dragend', onDragEnd);
 
-  const options = useOptions(inputValue, valueRef);
+  const { options, optionsReady } = useOptions(
+    inputValue,
+    valueRef,
+    pointIndex,
+  );
 
-  const onChange = (_: unknown, option: Option) => {
-    console.log('selected', option); // eslint-disable-line no-console
-    setInputValue(getOptionLabel(option));
-    selectedOptionInputValue.current = getOptionLabel(option);
-    handleUpdate(option);
-  };
+  const [requestedInput, setRequestedInput] = useState<string | null>(null);
+
+  const onChange = useCallback(
+    (_: unknown, option: Option) => {
+      console.log('selected', option); // eslint-disable-line no-console
+      const isPendingSubmission = requestedInput !== null;
+      pendingInputs.delete(pointIndex);
+      setInputValue(getOptionLabel(option));
+      selectedOptionInputValue.current = getOptionLabel(option);
+      const newPoints = handleUpdate(option, !isPendingSubmission);
+      if (isPendingSubmission) {
+        onPendingResolved(newPoints);
+      }
+    },
+    [
+      requestedInput,
+      pendingInputs,
+      pointIndex,
+      setInputValue,
+      handleUpdate,
+      onPendingResolved,
+    ],
+  );
 
   const { onInputFocus, onInputBlur } = useInputMapClickOverride(
     pointIndex,
@@ -299,13 +372,50 @@ export const DirectionsAutocomplete = ({ label, value, pointIndex }: Props) => {
     selectedOptionInputValue,
   );
 
+  // A tap on Get directions blurs the input before the button receives its click.
+  useEffect(() => {
+    if (!inputValue || selectedOptionInputValue.current === inputValue) {
+      return;
+    }
+    pendingInputs.set(pointIndex, () => setRequestedInput(inputValue));
+    return () => {
+      pendingInputs.delete(pointIndex);
+    };
+  }, [inputValue, pendingInputs, pointIndex, value]);
+
+  useEffect(() => {
+    if (requestedInput === null) {
+      return;
+    }
+    if (requestedInput !== inputValue || !pendingInputs.has(pointIndex)) {
+      setRequestedInput(null);
+    } else if (optionsReady) {
+      setRequestedInput(null);
+      if (options.length) {
+        onChange(null, options[0]);
+      } else {
+        pendingInputs.delete(pointIndex);
+        onPendingResolved(null);
+      }
+    }
+  }, [
+    requestedInput,
+    inputValue,
+    options,
+    optionsReady,
+    onChange,
+    onPendingResolved,
+    pendingInputs,
+    pointIndex,
+  ]);
+
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     onInputBlur(e);
 
     if (selectedOptionInputValue.current !== inputValue) {
       if (options.length > 0 && inputValue) {
         onChange(null, options[0]);
-      } else if (points) {
+      } else if (!inputValue && points) {
         setPoints(removeElementOnIndex(points, pointIndex));
       }
     }
