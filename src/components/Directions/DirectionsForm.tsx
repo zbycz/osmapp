@@ -1,7 +1,7 @@
 import { Option } from '../SearchBox/types';
 import { RoutingResult } from './routing/types';
 import { CloseButton } from './helpers';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyledPaper } from './Result';
 import { Box, Button, Stack } from '@mui/material';
 import { ModeToggler } from './ModeToggler';
@@ -64,6 +64,12 @@ type InputItem = {
 // TODO refactor this - extract member functions
 // eslint-disable-next-line max-lines-per-function
 export const DirectionsForm = ({ setResult, hideForm }: Props) => {
+  const pendingInputs = useRef(new Map<number, () => void>());
+  const pendingSubmission = useRef<{
+    remaining: number;
+    points: Option[];
+    blocked: boolean;
+  } | null>(null);
   const defaultFrom = {
     value: null,
     pointIndex: 0,
@@ -183,6 +189,20 @@ export const DirectionsForm = ({ setResult, hideForm }: Props) => {
                   }}
                 />
                 <DirectionsAutocomplete
+                  pendingInputs={pendingInputs.current}
+                  onPendingResolved={(newPoints) => {
+                    if (!pendingSubmission.current) return;
+                    pendingSubmission.current.remaining -= 1;
+                    if (newPoints) pendingSubmission.current.points = newPoints;
+                    else pendingSubmission.current.blocked = true;
+                    if (pendingSubmission.current.remaining === 0) {
+                      const submission = pendingSubmission.current;
+                      pendingSubmission.current = null;
+                      if (!submission.blocked) {
+                        onSubmitFactory(submission.points, mode);
+                      }
+                    }
+                  }}
                   value={value}
                   label={label}
                   pointIndex={index}
@@ -210,7 +230,18 @@ export const DirectionsForm = ({ setResult, hideForm }: Props) => {
         variant="contained"
         fullWidth
         startIcon={<SearchIcon />}
-        onClick={() => onSubmitFactory(points, mode)}
+        onClick={() => {
+          if (pendingInputs.current.size) {
+            pendingSubmission.current = {
+              remaining: pendingInputs.current.size,
+              points: points ?? [],
+              blocked: false,
+            };
+            pendingInputs.current.forEach((submit) => submit());
+            return;
+          }
+          onSubmitFactory(points, mode);
+        }}
       >
         {t('directions.get_directions')}
       </Button>
